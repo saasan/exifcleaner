@@ -3,6 +3,7 @@ import type { BrowserWindow } from "electron";
 import { restoreWindowAndFocus } from "../../infrastructure";
 import { isMac, isWindows } from "../../common";
 import { fileOpen } from "../file_open";
+import { addFilesToWindow, filePathsFromArgv } from "./command_line_files";
 
 function preventMultipleAppInstances(): void {
 	if (!app.requestSingleInstanceLock()) {
@@ -17,15 +18,24 @@ interface OpenMinimizedParams {
 function openMinimizedIfAlreadyExists({
 	getWindow,
 }: OpenMinimizedParams): void {
-	app.on("second-instance", (_event, argv) => {
+	app.on("second-instance", (_event, argv, workingDirectory) => {
 		const browserWindow = getWindow();
-		console.log(argv);
 		if (isWindows() && argv.length > 0 && argv.includes("--open-file")) {
 			fileOpen({ browserWindow });
 			return;
 		}
 
 		restoreWindowAndFocus({ browserWindow });
+		if (browserWindow !== null) {
+			addFilesToWindow({
+				browserWindow,
+				filePaths: filePathsFromArgv({
+					argv,
+					workingDirectory,
+					isDefaultApp: process.defaultApp === true,
+				}),
+			});
+		}
 	});
 }
 

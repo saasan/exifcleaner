@@ -13,6 +13,7 @@
 
 - Fast batch processing via ExifTool's stay-open protocol
 - Drag and drop files or folders
+- Pass files or folders on the command line to clean them on launch
 - Free and open source (MIT)
 - Cross-platform: macOS, Windows, and Linux
 - Supports a verified allowlist of image, media, and PDF formats ([full list below](#supported-file-types))

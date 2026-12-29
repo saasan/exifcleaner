@@ -27,6 +27,7 @@ export async function launchApp(options?: {
 	settings?: Partial<Settings>;
 	userDataDir?: string;
 	pinEnglish?: boolean;
+	fileArgs?: readonly string[];
 }): Promise<{
 	app: ElectronApplication;
 	window: Page;
@@ -60,7 +61,7 @@ export async function launchApp(options?: {
 	}
 
 	const app = await electron.launch({
-		args: [".", `--user-data-dir=${userDataDir}`],
+		args: [".", `--user-data-dir=${userDataDir}`, ...(options?.fileArgs ?? [])],
 		cwd: path.resolve(__dirname, "../../.."),
 		env: {
 			...definedEnv,

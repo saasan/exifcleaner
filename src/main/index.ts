@@ -2,6 +2,10 @@ import { BrowserWindow, app } from "electron";
 import { setupMenus } from "./menu/menu";
 import { attachWindow, initProcess } from "./init";
 import { createMainWindow, setupMainWindow } from "./window/window_setup";
+import {
+	addFilesToWindow,
+	launchFilePaths,
+} from "./lifecycle/command_line_files";
 import { currentBrowserWindow } from "../infrastructure";
 import { maybeEnableCrashDumps } from "./security/crash_dumps";
 
@@ -15,12 +19,13 @@ maybeEnableCrashDumps();
 // prevent it from being garbage collected
 let browserWindow: BrowserWindow | null = null;
 
-async function createAndShowWindow(): Promise<void> {
+async function createAndShowWindow(): Promise<BrowserWindow> {
 	browserWindow = createMainWindow();
 	attachWindow(browserWindow);
 	await initProcess();
 	setupMenus();
 	setupMainWindow(browserWindow);
+	return browserWindow;
 }
 
 async function setup(): Promise<void> {
@@ -29,7 +34,11 @@ async function setup(): Promise<void> {
 	// keep reference to main window to prevent losing it on GC
 	browserWindow = currentBrowserWindow({ browserWindow });
 	if (!browserWindow) {
-		await createAndShowWindow();
+		const launchWindow = await createAndShowWindow();
+		addFilesToWindow({
+			browserWindow: launchWindow,
+			filePaths: launchFilePaths(),
+		});
 	}
 
 	// macOS: re-create window when dock icon clicked and all windows are closed

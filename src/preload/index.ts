@@ -57,6 +57,32 @@ function isSettings(value: unknown): value is Settings {
 	return typeof value === "object" && value !== null && "themeMode" in value;
 }
 
+type FilePathsCallback = (filePaths: string[]) => void;
+
+// Command-line files can arrive before React subscribes, so hold them until it does.
+const fileOpenSubscribers = new Set<FilePathsCallback>();
+let undeliveredFilePaths: string[] = [];
+
+ipcRenderer.on("file-open-add-files", (_event, filePaths: string[]) => {
+	if (fileOpenSubscribers.size === 0) {
+		undeliveredFilePaths.push(...filePaths);
+		return;
+	}
+	fileOpenSubscribers.forEach((callback) => callback(filePaths));
+});
+
+function subscribeToFileOpen(callback: FilePathsCallback): () => void {
+	fileOpenSubscribers.add(callback);
+	if (undeliveredFilePaths.length > 0) {
+		const filePaths = undeliveredFilePaths;
+		undeliveredFilePaths = [];
+		callback(filePaths);
+	}
+	return () => {
+		fileOpenSubscribers.delete(callback);
+	};
+}
+
 const api: ElectronApi = {
 	exif: {
 		readMetadata: (filePath: string) => typedInvoke("exif:read", filePath),
@@ -88,14 +114,7 @@ const api: ElectronApi = {
 		notifyFilesAdded: (count: number) => ipcRenderer.send("files-added", count),
 		notifyFileProcessed: () => ipcRenderer.send("file-processed"),
 		notifyAllFilesProcessed: () => ipcRenderer.send("all-files-processed"),
-		onFileOpenAddFiles: (callback: (filePaths: string[]) => void) => {
-			const handler = (
-				_event: Electron.IpcRendererEvent,
-				filePaths: string[],
-			) => callback(filePaths);
-			ipcRenderer.on("file-open-add-files", handler);
-			return () => ipcRenderer.removeListener("file-open-add-files", handler);
-		},
+		onFileOpenAddFiles: subscribeToFileOpen,
 	},
 
 	theme: {
